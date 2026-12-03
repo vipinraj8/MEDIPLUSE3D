@@ -1,0 +1,20 @@
+{
+  "name": "medpulse-3d",
+  "version": "3.0.0",
+  "description": "MedPulse 3D - Open-World Medical & Bio Simulation Game",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "game",
+    "simulation",
+    "threejs",
+    "webgl",
+    "hospital",
+    "medical-education",
+    "neet",
+    "mbbs"
+  ],
+  "author": "Medical City Dev Team",
+  "license": "MIT"
+}
