@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>MedPulse 3D — Open-World Medical &amp; Bio Sim</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #050a14; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #f1f5f9; }
+    input[type="text"] { user-select: text; -webkit-user-select: text; }
+    #game-container { position: absolute; inset: 0; z-index: 1; }
+    canvas { display: block; }
+
+    /* Minimalist Clutter-Free Top HUD */
+    #hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 20; transition: opacity 0.25s; }
+    .hud-pill { background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 7px 11px; pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 128px); box-shadow: 0 4px 16px rgba(0,0,0,0.45); overflow: hidden; }
+    .badge-role { background: #38bdf8; color: #0f172a; font-size: 10px; padding: 3px 7px; border-radius: 5px; font-weight: 800; white-space: nowrap; }
+    .badge-lvl { background: #1e293b; border: 1px solid #475569; color: #fbbf24; font-size: 10px; padding: 2px 6px; border-radius: 5px; font-weight: 800; white-space: nowrap; }
+    .badge-rev { color: #34d399; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .btn-icon { background: rgba(30, 41, 59, 0.94); border: 1px solid #475569; color: #f8fafc; padding: 7px 11px; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; pointer-events: auto; max-width: 100%; word-break: break-word; touch-action: manipulation; min-height: 34px; }
+    .btn-icon:hover { background: #0284c7; border-color: #38bdf8; }
+
+    #quick-buttons { display: none; flex-wrap: wrap; gap: 5px; margin-top: 6px; max-width: min(460px, calc(100vw - 128px)); background: rgba(15,23,42,0.95); border: 1px solid #334155; padding: 8px; border-radius: 10px; pointer-events: auto; }
+
+    #minimap-wrapper { position: relative; width: 104px; height: 104px; flex-shrink: 0; background: rgba(15,23,42,0.92); border: 2px solid #38bdf8; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
+    #minimap-canvas { width: 100%; height: 100%; }
+    .minimap-btn-hint { position: absolute; bottom: 8px; left: 18px; right: 18px; text-align: center; font-size: 8px; color: #facc15; font-weight: 800; background: rgba(15,23,42,0.85); border-radius: 4px; padding: 1px 0; pointer-events: none; }
+
+    #vehicle-hud { position: absolute; right: 14px; bottom: 195px; z-index: 25; display: none; align-items: center; gap: 10px; background: rgba(15,23,42,0.9); border: 1px solid #38bdf8; border-radius: 10px; padding: 7px 12px; }
+    #veh-speed-val { font-size: 18px; font-weight: 900; color: #38bdf8; }
+    #veh-name-val { font-size: 11px; color: #cbd5e1; font-weight: 700; }
+
+    #notification-banner { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); background: rgba(2,132,199,0.95); color: #fff; padding: 7px 16px; border-radius: 18px; font-size: 12px; font-weight: 700; display: none; z-index: 40; pointer-events: none; max-width: 88vw; text-align: center; word-break: break-word; }
+    #interact-prompt { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.95); border: 2px solid #38bdf8; border-radius: 22px; padding: 8px 16px; display: none; align-items: center; gap: 9px; font-size: 13px; font-weight: 800; z-index: 26; cursor: pointer; pointer-events: auto; max-width: 90vw; text-align: center; }
+    .key-badge { background: #38bdf8; color: #0f172a; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 900; flex-shrink: 0; }
+    #level-objectives-hud { display: none; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 22; max-width: 90vw; padding: 6px 14px; border: 1px solid rgba(250,204,21,0.5); border-radius: 10px; background: rgba(15,23,42,0.88); font-size: 11px; text-align: center; pointer-events: none; color: #fef08a; font-weight: 700; word-break: break-word; }
+
+    /* GTA Cinema Cutscene */
+    #cinema-top-bar, #cinema-bottom-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 50; transition: height 0.35s ease; pointer-events: none; }
+    #cinema-top-bar { top: 0; }
+    #cinema-bottom-bar { bottom: 0; }
+    #gta-dialogue-overlay { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: min(680px, 94vw); background: rgba(9, 14, 28, 0.94); border: 1px solid #38bdf8; border-radius: 12px; padding: 14px 18px; z-index: 55; display: none; flex-direction: column; gap: 8px; box-shadow: 0 12px 32px rgba(0,0,0,0.8); }
+    #gta-speaker-name { font-size: 13px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase; }
+    #gta-dialogue-text { font-size: 14px; color: #f8fafc; line-height: 1.45; min-height: 40px; word-break: break-word; }
+
+    /* Mobile Rotate-to-Landscape Caution */
+    #rotate-caution-overlay { position: absolute; inset: 0; z-index: 9500; background: rgba(5, 10, 20, 0.96); display: none; justify-content: center; align-items: center; padding: 20px; text-align: center; }
+    .rotate-card { background: #0f172a; border: 2px solid #f59e0b; border-radius: 16px; padding: 22px; max-width: 340px; }
+
+    /* Mobile Controls */
+    #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 28; display: none; }
+    #joystick-zone { position: absolute; bottom: 22px; left: 18px; width: 106px; height: 106px; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35); border-radius: 50%; pointer-events: auto; touch-action: none; }
+    #joystick-knob { position: absolute; top: 31px; left: 31px; width: 42px; height: 42px; background: rgba(56,189,248,0.9); border-radius: 50%; pointer-events: none; }
+    #mobile-foot-actions, #mobile-drive-actions { position: absolute; bottom: 18px; right: 14px; display: flex; flex-wrap: wrap; max-width: 240px; justify-content: flex-end; gap: 6px; pointer-events: auto; }
+    #mobile-drive-actions { display: none; }
+    .mobile-btn { width: 50px; height: 50px; background: rgba(15,23,42,0.9); border: 2px solid #38bdf8; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800; display: flex; justify-content: center; align-items: center; touch-action: none; }
+
+    /* Modals & Contained Boxes */
+    .modal-overlay { position: absolute; inset: 0; background: rgba(5,10,20,0.88); z-index: 100; display: none; justify-content: center; align-items: center; padding: 12px; }
+    .modal-box { background: #0f172a; border: 1px solid #38bdf8; border-radius: 14px; width: 96%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 44px rgba(0,0,0,0.75); }
+    .modal-header { padding: 12px 18px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .modal-title { font-size: 16px; font-weight: 800; color: #38bdf8; word-break: break-word; }
+    .modal-close { background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; line-height: 1; flex-shrink: 0; }
+    .modal-body { padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 13px; line-height: 1.5; word-break: normal; overflow-wrap: break-word; }
+    .modal-footer { padding: 10px 18px; background: #1e293b; border-top: 1px solid #334155; display: flex; justify-content: flex-end; gap: 8px; }
+    .dept-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-bottom: 10px; overflow: hidden; }
+    .dept-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+    .dept-stat { background: #0f172a; padding: 7px 10px; border-radius: 6px; border-left: 3px solid #38bdf8; }
+    .dept-stat-label { font-size: 10px; color: #94a3b8; }
+    .dept-stat-val { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .case-badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 800; background: #0369a1; color: #e0f2fe; margin-bottom: 4px; white-space: nowrap; flex-shrink: 0; }
+    .case-item-btn { width: 100%; background: #1e293b; border: 1px solid #334155; color: #f8fafc; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; gap: 8px; touch-action: manipulation; }
+    .quiz-option-btn { width: 100%; text-align: left; background: #0f172a; border: 1px solid #475569; color: #f1f5f9; padding: 11px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; word-break: break-word; touch-action: manipulation; }
+    .quiz-option-btn:hover { border-color: #38bdf8; background: #1e293b; }
+    .quiz-option-btn.correct { border-color: #10b981; background: #064e3b; }
+    .quiz-option-btn.wrong { border-color: #f43f5e; background: #4c0519; }
+    #campus-map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+    .map-dept-chip { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 9px; cursor: pointer; touch-action: manipulation; }
+    .map-chip-title { font-weight: 700; color: #38bdf8; font-size: 12px; }
+    .map-chip-sub { font-size: 10px; color: #94a3b8; }
+    #microscope-canvas, #xray-canvas, #icu-monitor-canvas, #delhi-map-canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid #334155; background: #050a14; display: block; }
+
+    @media (max-width: 900px) {
+      #hud-top { top: 6px; left: 6px; right: 6px; }
+      .hud-pill { padding: 5px 8px; gap: 4px; max-width: calc(100vw - 96px); }
+      #minimap-wrapper { width: 78px; height: 78px; }
+      #level-objectives-hud { top: 96px; bottom: auto; font-size: 10px; padding: 4px 10px; max-width: calc(100vw - 104px); }
+      #notification-banner { top: auto; bottom: 188px; font-size: 11px; }
+      #interact-prompt { bottom: 136px; padding: 8px 14px; font-size: 12px; }
+      #joystick-zone { bottom: 16px; left: 14px; width: 96px; height: 96px; }
+      #joystick-knob { top: 27px; left: 27px; width: 40px; height: 40px; }
+      #mobile-foot-actions { bottom: 14px; right: 10px; max-width: 248px; gap: 5px; }
+      .mobile-btn { width: 46px; height: 46px; font-size: 9px; }
+      #mobile-drive-actions { bottom: 18px; right: 12px; max-width: 220px; gap: 8px; }
+      #mobile-drive-actions .mobile-btn { width: 54px; height: 54px; font-size: 11px; }
+      #vehicle-hud { right: 12px; bottom: 144px; padding: 5px 10px; }
+      #veh-speed-val { font-size: 15px; }
+    }
+    @media (max-width: 520px) {
+      #level-objectives-hud { top: 126px; max-width: 94vw; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Mobile Portrait Rotate-to-Landscape Caution -->
+  <div id="rotate-caution-overlay">
+    <div class="rotate-card">
+      <div style="font-size:40px;margin-bottom:8px;">📱🔄</div>
+      <h3 style="color:#fbbf24;margin-bottom:8px;">Rotate Your Phone</h3>
+      <p style="font-size:13px;color:#e2e8f0;margin-bottom:14px;">
+        Please rotate your phone to <strong>Landscape Mode</strong> for smooth 3D view &amp; full touch controls!
+      </p>
+      <button class="btn-icon" id="btn-dismiss-rotate" style="background:#0284c7;width:100%;justify-content:center;padding:10px;">Continue Anyway</button>
+    </div>
+  </div>
+
+  <!-- GTA Cinema Letterbox & Dialogue -->
+  <div id="cinema-top-bar"></div>
+  <div id="cinema-bottom-bar"></div>
+  <div id="gta-dialogue-overlay">
+    <div id="gta-speaker-name">Speaker</div>
+    <div id="gta-dialogue-text">...</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn-icon" id="btn-gta-skip">Skip</button>
+      <button class="btn-icon" id="btn-gta-next" style="background:#0284c7;border-color:#38bdf8;">Next ▶</button>
+    </div>
+  </div>
+
+  <!-- Minimalist Top HUD -->
+  <div id="hud-top">
+    <div>
+      <div class="hud-pill">
+        <span class="badge-role" id="txt-role-badge">🩺 Dr. Player • DOCTOR</span>
+        <span class="badge-lvl" id="txt-level-badge">LVL 1</span>
+        <span class="badge-rev" id="txt-rev-badge">₹3,500</span>
+        <span style="font-size:10px;color:#cbd5e1;">Flr <strong id="txt-current-floor">G</strong></span>
+        <button class="btn-icon" id="btn-cycle-view" style="padding:3px 7px;font-size:10px;">📷 3rd Person</button>
+        <button class="btn-icon" id="btn-cycle-equip" style="padding:3px 7px;font-size:10px;">🩺 Stethoscope</button>
+        <button class="btn-icon" id="btn-switch-char-hud" style="padding:3px 7px;font-size:10px;">🔄 Tab</button>
+        <button class="btn-icon" id="btn-toggle-tools" style="padding:3px 8px;font-size:10px;border-color:#38bdf8;">☰ Menu</button>
+      </div>
+      <div id="quick-buttons">
+        <button class="btn-icon" id="btn-open-pathology">🔬 Microscope</button>
+        <button class="btn-icon" id="btn-open-radiology">🩻 X-Ray</button>
+        <button class="btn-icon" id="btn-open-icu-screen">📈 ICU Defib</button>
+        <button class="btn-icon" id="btn-open-ncert">📚 Medical Library</button>
+        <button class="btn-icon" id="btn-open-fmge">🏛️ FMGE/NMC</button>
+        <button class="btn-icon" id="btn-open-map">🗺️ City Map</button>
+        <button class="btn-icon" id="btn-open-history-menu">📜 History</button>
+        <button class="btn-icon" id="btn-toggle-time">☀️ Day/Night</button>
+        <button class="btn-icon" id="btn-home-menu">🏠 Home / Levels</button>
+        <button class="btn-icon" id="btn-open-settings">⚙️ Controls</button>
+      </div>
+    </div>
+
+    <div id="minimap-wrapper" title="Open City Map">
+      <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      <div class="minimap-btn-hint">MAP [M]</div>
+    </div>
+  </div>
+
+  <div id="vehicle-hud">
+    <div><div id="veh-name-val">108 Ambulance</div></div>
+    <div id="veh-speed-val">0 km/h</div>
+  </div>
+
+  <div id="notification-banner"></div>
+  <div id="interact-prompt"><span class="key-badge">E</span><span id="txt-prompt-msg">Interact</span></div>
+  <div id="level-objectives-hud"><span id="level-objectives-text">GPS Target</span></div>
+
+  <!-- Mobile Controls -->
+  <div id="mobile-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div id="mobile-foot-actions">
+      <button class="mobile-btn" id="m-btn-interact" style="border-color:#10b981;">E</button>
+      <button class="mobile-btn" id="m-btn-sit" style="border-color:#14b8a6;">SIT</button>
+      <button class="mobile-btn" id="m-btn-vehicle" style="border-color:#fbbf24;">DRIVE</button>
+      <button class="mobile-btn" id="m-btn-view" style="border-color:#38bdf8;">VIEW</button>
+      <button class="mobile-btn" id="m-btn-equip" style="border-color:#f472b6;">EQUIP</button>
+      <button class="mobile-btn" id="m-btn-switch" style="border-color:#a78bfa;">ROLE</button>
+      <button class="mobile-btn" id="m-btn-run">RUN</button>
+      <button class="mobile-btn" id="m-btn-jump">JUMP</button>
+      <button class="mobile-btn" id="m-btn-map">MAP</button>
+    </div>
+    <div id="mobile-drive-actions">
+      <button class="mobile-btn" id="m-btn-gas" style="border-color:#10b981;">GAS</button>
+      <button class="mobile-btn" id="m-btn-brake" style="border-color:#f43f5e;">BRK</button>
+      <button class="mobile-btn" id="m-btn-siren" style="border-color:#38bdf8;">SIREN</button>
+      <button class="mobile-btn" id="m-btn-exit-veh" style="border-color:#fbbf24;">EXIT</button>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-overlay" id="modal-dept">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title" id="dept-modal-title">Info</div><button class="modal-close" id="btn-close-dept">&times;</button></div>
+      <div class="modal-body" id="dept-modal-body"></div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-dept-action" style="background:#0284c7;">Confirm</button><button class="btn-icon" id="btn-dept-cancel">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-patient-exam">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title" id="patient-modal-title">🩺 Consultation</div><button class="modal-close" id="btn-close-exam">&times;</button></div>
+      <div class="modal-body" id="patient-modal-body"></div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-exam-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-pathology">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">🔬 Compound Light Microscope</div><button class="modal-close" id="btn-close-pathology">&times;</button></div>
+      <div class="modal-body">
+        <div id="microscope-slide-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+        <canvas id="microscope-canvas" width="600" height="240"></canvas>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0;background:#1e293b;padding:10px;border-radius:8px;">
+          <div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Magnification:</div>
+            <div style="display:flex;gap:5px;">
+              <button class="btn-icon micro-mag-btn" data-mag="10">10x</button>
+              <button class="btn-icon micro-mag-btn" data-mag="40">40x</button>
+              <button class="btn-icon micro-mag-btn" data-mag="100">100x Oil</button>
+            </div>
+          </div>
+          <div><label style="font-size:11px;color:#94a3b8;">Focus Knob:</label><input type="range" id="micro-focus-slider" min="0" max="100" value="55" style="width:100%;"></div>
+          <div><label style="font-size:11px;color:#94a3b8;">Light:</label><input type="range" id="micro-light-slider" min="50" max="125" value="95" style="width:100%;"></div>
+        </div>
+        <div class="dept-card"><strong style="color:#38bdf8;" id="lab-smear-title">Normal</strong><div style="font-size:11px;color:#fbbf24;" id="lab-smear-ref"></div><p style="font-size:12px;color:#cbd5e1;margin-top:4px;" id="lab-smear-desc"></p></div>
+        <div class="dept-card" id="lab-quiz-box"></div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-pathology-footer">Close Lab</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-radiology">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">🩻 Digital Radiology</div><button class="modal-close" id="btn-close-rad">&times;</button></div>
+      <div class="modal-body">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          <button class="btn-icon" id="rad-tab-chest">Chest X-Ray</button>
+          <button class="btn-icon" id="rad-tab-pneumo">Pneumonia X-Ray</button>
+          <button class="btn-icon" id="rad-tab-brain">Brain CT</button>
+          <button class="btn-icon" id="rad-tab-knee">Knee X-Ray</button>
+        </div>
+        <canvas id="xray-canvas" width="512" height="256"></canvas>
+        <div class="dept-card" style="margin-top:10px;"><strong style="color:#38bdf8;" id="rad-scan-title">X-Ray</strong><p style="font-size:12px;color:#cbd5e1;margin-top:4px;" id="rad-scan-notes"></p></div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-rad-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-icu">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">📈 ICU Monitor &amp; Defibrillator</div><button class="modal-close" id="btn-close-icu">&times;</button></div>
+      <div class="modal-body">
+        <canvas id="icu-monitor-canvas" width="600" height="180"></canvas>
+        <div id="icu-code-blue-msg" style="margin:8px 0;font-weight:700;color:#34d399;">Normal Sinus Rhythm • PR: 160 ms • QRS: 80 ms</div>
+        <div class="dept-stat-grid">
+          <div class="dept-stat"><div class="dept-stat-label">ECG</div><div class="dept-stat-val" id="icu-hr-val">76 bpm</div></div>
+          <div class="dept-stat"><div class="dept-stat-label">SpO2</div><div class="dept-stat-val" id="icu-spo2-val">99 %</div></div>
+          <div class="dept-stat"><div class="dept-stat-label">BP</div><div class="dept-stat-val">118/76</div></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn-icon" id="btn-icu-simulate-vf" style="border-color:#fbbf24;">⚠️ Code Blue (VFib)</button>
+          <button class="btn-icon" id="btn-icu-defib" style="background:#b91c1c;">⚡ Deliver 200J Shock</button>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-icu-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-map">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">🗺️ Vitalis City &amp; Hospital Map</div><button class="modal-close" id="btn-close-map">&times;</button></div>
+      <div class="modal-body">
+        <canvas id="delhi-map-canvas" width="520" height="240"></canvas>
+        <div id="campus-map-grid"></div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-map-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-role">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header"><div class="modal-title">🔄 Switch Role [Tab]</div><button class="modal-close" id="btn-close-role">&times;</button></div>
+      <div class="modal-body">
+        <button class="case-item-btn" data-switch-role="doctor"><div><strong style="color:#38bdf8;">🩺 Resident Doctor</strong><div style="font-size:11px;color:#94a3b8;">OPD/ER Diagnosis &amp; Stethoscope</div></div><span>Select</span></button>
+        <button class="case-item-btn" data-switch-role="paramedic"><div><strong style="color:#fb7185;">🚑 108 Paramedic</strong><div style="font-size:11px;color:#94a3b8;">WHO ABCDE &amp; Ambulance/Bike Rescue</div></div><span>Select</span></button>
+        <button class="case-item-btn" data-switch-role="pathologist"><div><strong style="color:#a78bfa;">🔬 Lab Pathologist</strong><div style="font-size:11px;color:#94a3b8;">100x Compound Microscope &amp; Lab</div></div><span>Select</span></button>
+        <button class="case-item-btn" data-switch-role="nurse"><div><strong style="color:#34d399;">💉 Senior ICU Nurse</strong><div style="font-size:11px;color:#94a3b8;">ICU Defibrillator &amp; Ward Vitals</div></div><span>Select</span></button>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-role-footer">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-settings">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header"><div class="modal-title">⚙️ Controls &amp; Performance</div><button class="modal-close" id="btn-close-settings">&times;</button></div>
+      <div class="modal-body">
+        <div class="dept-card" style="display:flex;flex-direction:column;gap:9px;">
+          <label style="display:flex;justify-content:space-between;"><span>Voices, Siren &amp; SFX:</span><input type="checkbox" id="chk-audio" checked></label>
+          <label style="display:flex;justify-content:space-between;"><span>Shadows:</span><input type="checkbox" id="chk-shadows"></label>
+          <label style="display:flex;justify-content:space-between;"><span>Mobile Touch Controls:</span><input type="checkbox" id="chk-touch-controls"></label>
+          <div id="perf-stats-line" style="font-size:11px;color:#34d399;font-family:monospace;padding-top:4px;border-top:1px solid #334155;">FPS: -- • Draw Calls: --</div>
+        </div>
+        <div class="dept-card" style="font-size:12px;color:#cbd5e1;">
+          <strong style="color:#fbbf24;">PC Controls:</strong> WASD Move/Drive • Shift Run • Space Jump/Brake • E Interact • C Sit Bench/Chair • F Vehicle • V Camera View (1st/3rd/Top) • Q or 1-4 Carry Equipment • H Siren • Tab Role • M Map • Drag Mouse Camera<br><br>
+          <strong style="color:#38bdf8;">Mobile:</strong> Rotate to Landscape • Left Joystick • Right Touch Look • E / SIT / DRIVE / VIEW / EQUIP / ROLE buttons
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-settings-footer">Close</button></div>
+    </div>
+  </div>
+
+  <!-- Trailer Modal -->
+  <div class="modal-overlay" id="modal-trailer" style="z-index:10005;">
+    <div class="modal-box" style="max-width:680px;border-color:#f472b6;">
+      <div class="modal-header"><div class="modal-title">🎬 MedPulse 3D — Official Game Trailer</div><button class="modal-close" id="btn-close-trailer">&times;</button></div>
+      <div class="modal-body">
+        <video id="trailer-video" src="MedPulse3D_Trailer.mp4" controls playsinline style="width:100%;border-radius:10px;border:1px solid #334155;background:#050a14;display:block;"></video>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-trailer-footer">Close Trailer</button></div>
+    </div>
+  </div>
+
+  <!-- Home Landing Screen (Only Creator Vipin + Manual Name Save + Play Now + Disclaimer) -->
+  <div class="modal-overlay" id="home-start-screen" style="display:flex;z-index:9999;background:rgba(5,10,20,0.96);">
+    <div class="modal-box" style="max-width:740px;">
+      <div class="modal-header" style="justify-content:center;background:linear-gradient(135deg,#0f172a,#0c4a6e);">
+        <div class="modal-title" style="font-size:22px;letter-spacing:0.5px;">🩺 MEDPULSE 3D</div>
+      </div>
+      <div class="modal-body">
+        <div id="home-landing-view" style="text-align:center;">
+          <h2 style="color:#f8fafc;font-size:19px;margin-bottom:6px;">Open-World 3D Medical &amp; Biology Simulation</h2>
+          <p style="color:#94a3b8;font-size:12px;margin-bottom:14px;">Created by <strong style="color:#38bdf8;">Vipin</strong></p>
+
+          <!-- Manual Player Name + Save Option -->
+          <div class="dept-card" style="max-width:460px;margin:0 auto 14px;text-align:left;">
+            <label for="input-player-name" style="font-size:11px;color:#fbbf24;font-weight:800;display:block;margin-bottom:6px;">ENTER YOUR MAIN CHARACTER NAME:</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="input-player-name" type="text" maxlength="22" placeholder="e.g. Vipin" style="flex:1;min-width:160px;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;">
+              <button class="btn-icon" id="btn-save-player-name" style="background:#0f766e;border-color:#14b8a6;padding:8px 14px;">💾 Save Name</button>
+            </div>
+            <div style="font-size:10px;color:#94a3b8;margin-top:5px;">Note: Doctor role me name ke aage "Dr." lagega; Nurse/Paramedic me normal name dikhega.</div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:14px;">
+            <button class="btn-icon" id="btn-play-now-hero" style="background:linear-gradient(135deg,#0284c7,#0f766e);border-color:#38bdf8;padding:12px 24px;font-size:15px;border-radius:12px;">▶ PLAY NOW</button>
+            <button class="btn-icon" id="btn-watch-trailer" style="background:#7c2d12;border-color:#f472b6;padding:12px 18px;font-size:13px;border-radius:12px;">🎬 Trailer</button>
+            <button class="btn-icon" id="btn-home-history" style="background:#1e293b;border-color:#fbbf24;padding:12px 18px;font-size:13px;border-radius:12px;">📜 History</button>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:14px;">
+            <a href="https://www.instagram.com/x_vipinraj_x/" target="_blank" rel="noopener noreferrer" class="btn-icon" style="background:linear-gradient(110deg,#833ab4,#e1306c,#f77737);border:none;text-decoration:none;padding:8px 14px;">📸 Instagram @x_vipinraj_x ↗</a>
+            <a href="https://github.com/vipinbytes" target="_blank" rel="noopener noreferrer" class="btn-icon" style="background:#1e293b;border-color:#64748b;text-decoration:none;padding:8px 14px;">💻 GitHub: vipinbytes ↗</a>
+          </div>
+
+          <div class="dept-card" style="text-align:left;background:#1e1b2e;border-color:#f59e0b;">
+            <strong style="color:#fbbf24;font-size:12px;">⚠️ EDUCATIONAL &amp; ENTERTAINMENT DISCLAIMER</strong>
+            <p style="font-size:11px;color:#cbd5e1;margin-top:4px;line-height:1.45;">
+              This game is created purely for fun and educational simulation purposes only. Do NOT take any real-world medical suggestion, diagnosis, or treatment advice from this game.
+            </p>
+          </div>
+        </div>
+
+        <div id="start-levels-view" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#38bdf8;">Select Level (Clear Level 1 to Unlock Next)</strong>
+            <button class="btn-icon" id="btn-levels-back-home">← Home</button>
+          </div>
+          <div id="start-levels-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;"></div>
+          <button class="btn-icon" id="btn-start-free-roam" style="margin-top:10px;width:100%;justify-content:center;padding:10px;background:#0f766e;border-color:#14b8a6;">🌍 Free Roam Mode (All Vehicles &amp; Campus)</button>
+        </div>
+
+        <div id="start-briefing-view" style="display:none;">
+          <h3 id="brief-level-title" style="color:#38bdf8;margin-bottom:10px;">LEVEL 1</h3>
+          <div class="dept-card">
+            <div style="font-size:11px;color:#fbbf24;font-weight:800;">TUM KAUN HO (YOUR ROLE)</div>
+            <div id="brief-who" style="font-size:14px;color:#f8fafc;margin-top:4px;"></div>
+          </div>
+          <div class="dept-card">
+            <div style="font-size:11px;color:#34d399;font-weight:800;">KYA KARNA HAI (MISSION)</div>
+            <div id="brief-what" style="font-size:14px;color:#f8fafc;margin-top:4px;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:14px;">
+            <button class="btn-icon" id="btn-brief-back">← Back</button>
+            <button class="btn-icon" id="btn-brief-start" style="background:#0284c7;border-color:#38bdf8;padding:9px 20px;font-size:14px;">▶ Start Mission</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-victory" style="z-index:10002;">
+    <div class="modal-box" style="max-width:480px;text-align:center;border-color:#10b981;">
+      <div class="modal-header" style="background:#065f46;justify-content:center;"><div class="modal-title" style="color:#ecfdf5;">🏆 MISSION COMPLETE</div></div>
+      <div class="modal-body">
+        <h3 id="victory-role-title" style="color:#34d399;margin-bottom:8px;">Level Complete!</h3>
+        <p id="victory-role-desc" style="color:#e2e8f0;margin-bottom:10px;"></p>
+        <div class="dept-card" id="victory-next-mission-box" style="text-align:left;border-color:#38bdf8;margin-bottom:14px;"></div>
+        <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;">
+          <button class="btn-icon" id="btn-victory-restart" style="background:#059669;border-color:#34d399;padding:10px 20px;font-size:14px;">✅ Okay • Next Level</button>
+          <button class="btn-icon" id="btn-victory-home" style="background:#0284c7;border-color:#38bdf8;padding:10px 16px;font-size:13px;">🏠 Home Screen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accident / Car Collision Game Over Modal -->
+  <div class="modal-overlay" id="modal-gameover" style="z-index:10004;">
+    <div class="modal-box" style="max-width:440px;text-align:center;border-color:#f43f5e;">
+      <div class="modal-header" style="background:#881337;justify-content:center;"><div class="modal-title" style="color:#ffe4e6;">💥 GAME OVER • COLLISION!</div></div>
+      <div class="modal-body">
+        <div style="font-size:44px;margin-bottom:6px;">🚑💥</div>
+        <h3 style="color:#fb7185;margin-bottom:8px;">Vehicle Crash / Accident!</h3>
+        <p id="gameover-reason" style="color:#e2e8f0;margin-bottom:14px;">High-speed collision! Physics aur mission wapas se restart karein.</p>
+        <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;">
+          <button class="btn-icon" id="btn-gameover-restart" style="background:#dc2626;border-color:#fb7185;padding:10px 20px;font-size:14px;">🔄 Restart Mission</button>
+          <button class="btn-icon" id="btn-gameover-home" style="background:#1e293b;padding:10px 16px;font-size:13px;">🏠 Home Screen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Game History Modal -->
+  <div class="modal-overlay" id="modal-history" style="z-index:10003;">
+    <div class="modal-box" style="max-width:560px;border-color:#fbbf24;">
+      <div class="modal-header"><div class="modal-title" style="color:#fbbf24;">📜 Saved Level &amp; Cash History</div><button class="modal-close" id="btn-close-history">&times;</button></div>
+      <div class="modal-body" id="history-list-body"></div>
+      <div class="modal-footer">
+        <button class="btn-icon" id="btn-clear-history" style="background:#7f1d1d;border-color:#f43f5e;">🗑️ Reset Save</button>
+        <button class="btn-icon" id="btn-close-history-footer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/medical-city-textures.js"></script>
+  <script src="js/medical-city-audio.js"></script>
+  <script src="js/medical-city-data.js"></script>
+  <script src="js/medical-city-vehicles.js"></script>
+  <script src="js/medical-city-world.js"></script>
+  <script src="js/medical-city-lab.js"></script>
+  <script src="js/medical-city-game.js"></script>
+</body>
+</html>
