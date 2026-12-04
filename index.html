@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <title>MedPulse 3D — Hospital Practical &amp; Medical College</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #050a14; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #f1f5f9; }
+    input[type="text"] { user-select: text; -webkit-user-select: text; }
+    #game-container { position: absolute; inset: 0; z-index: 1; }
+    canvas { display: block; }
+
+    /* Sleek Top Pill Dock HUD */
+    #hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 20; transition: opacity 0.25s; }
+    .hud-pill { background: rgba(11, 18, 34, 0.90); border: 1px solid rgba(148, 163, 184, 0.20); border-radius: 14px; padding: 5px 8px; pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; max-width: calc(100vw - 122px); box-shadow: 0 8px 24px rgba(0,0,0,0.55); backdrop-filter: blur(8px); }
+    .badge-role { background: linear-gradient(135deg, #38bdf8, #0ea5e9); color: #09111f; font-size: 10px; padding: 3px 8px; border-radius: 8px; font-weight: 800; white-space: nowrap; }
+    .badge-lvl { background: #1e293b; border: 1px solid #475569; color: #fbbf24; font-size: 10px; padding: 3px 8px; border-radius: 8px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+    .badge-rev { color: #34d399; font-size: 11px; font-weight: 800; white-space: nowrap; padding: 0 3px; }
+    .btn-icon { background: rgba(30, 41, 59, 0.94); border: 1px solid rgba(148, 163, 184, 0.26); color: #f8fafc; padding: 6px 10px; border-radius: 9px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; pointer-events: auto; max-width: 100%; word-break: break-word; touch-action: manipulation; min-height: 30px; transition: transform 0.12s, background 0.15s; }
+    .btn-icon:hover { background: #0284c7; border-color: #38bdf8; }
+    .btn-icon:active { transform: scale(0.97); }
+    .ui-svg { width: 14px; height: 14px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .ui-svg-lg { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .hud-dock-btn { background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.2); padding: 4px 10px; font-size: 10.5px; border-radius: 9px; min-height: 28px; }
+    #btn-cycle-equip { color: #67e8f9; border-color: rgba(56, 189, 248, 0.3); }
+    #btn-toggle-input-mode { background: #2e2a66; border-color: #6366f1; color: #e0e7ff; }
+    #btn-toggle-tools { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+
+    /* Clean Scrollable List-View In-Game Menu */
+    #quick-buttons { display: none; flex-direction: column; gap: 3px; margin-top: 8px; width: min(304px, calc(100vw - 24px)); max-height: min(68vh, 480px); overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(9, 14, 28, 0.96); border: 1px solid rgba(56, 189, 248, 0.26); padding: 8px; border-radius: 14px; pointer-events: auto; box-shadow: 0 18px 42px rgba(0,0,0,0.82); backdrop-filter: blur(12px); }
+    #quick-buttons::-webkit-scrollbar { width: 5px; }
+    #quick-buttons::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 999px; }
+    .menu-section-label { font-size: 9.5px; font-weight: 800; color: #64748b; letter-spacing: 0.9px; text-transform: uppercase; padding: 6px 8px 3px; }
+    .menu-list-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(20, 30, 52, 0.68); border: 1px solid rgba(148, 163, 184, 0.14); color: #f1f5f9; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left; touch-action: manipulation; transition: background 0.14s, border-color 0.14s; }
+    .menu-list-row:hover { background: rgba(30, 41, 59, 0.96); border-color: rgba(56, 189, 248, 0.36); }
+    .menu-row-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .menu-row-sub { font-size: 10px; color: #94a3b8; font-weight: 600; }
+    .menu-row-danger { background: rgba(127, 29, 29, 0.38); border-color: rgba(244, 63, 94, 0.35); color: #fecdd3; }
+    .menu-row-danger:hover { background: rgba(153, 27, 27, 0.65); border-color: #fb7185; }
+    .menu-divider { height: 1px; background: rgba(148, 163, 184, 0.14); margin: 4px 2px; flex-shrink: 0; }
+
+    /* Smooth Slider Toggle Switch */
+    .toggle-switch { position: relative; display: inline-block; width: 38px; height: 21px; flex-shrink: 0; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; cursor: pointer; inset: 0; background: #334155; border-radius: 999px; transition: background 0.2s; border: 1px solid rgba(148,163,184,0.25); }
+    .toggle-slider::before { content: ""; position: absolute; width: 15px; height: 15px; left: 2px; top: 2px; background: #f8fafc; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.45); }
+    .toggle-switch input:checked + .toggle-slider { background: #0ea5e9; border-color: #38bdf8; }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(17px); }
+
+    #minimap-wrapper { position: relative; width: 98px; height: 98px; flex-shrink: 0; background: rgba(11,18,34,0.92); border: 2px solid #38bdf8; border-radius: 50%; overflow: hidden; pointer-events: auto; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.65); }
+    #minimap-canvas { width: 100%; height: 100%; pointer-events: none; }
+    .minimap-btn-hint { position: absolute; bottom: 7px; left: 16px; right: 16px; text-align: center; font-size: 8px; color: #facc15; font-weight: 800; background: rgba(15,23,42,0.85); border-radius: 4px; padding: 1px 0; pointer-events: none; }
+
+    #vehicle-hud { position: absolute; right: 14px; bottom: 205px; z-index: 25; display: none; align-items: center; gap: 10px; background: rgba(11,18,34,0.9); border: 1px solid #38bdf8; border-radius: 12px; padding: 7px 12px; }
+    #veh-speed-val { font-size: 18px; font-weight: 900; color: #38bdf8; }
+    #veh-name-val { font-size: 11px; color: #cbd5e1; font-weight: 700; }
+
+    #notification-banner { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); background: rgba(2,132,199,0.95); color: #fff; padding: 7px 16px; border-radius: 18px; font-size: 12px; font-weight: 700; display: none; z-index: 40; pointer-events: none; max-width: 88vw; text-align: center; word-break: break-word; }
+    #interact-prompt { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); background: rgba(11,18,34,0.95); border: 2px solid #38bdf8; border-radius: 22px; padding: 7px 16px; display: none; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 800; z-index: 26; cursor: pointer; pointer-events: auto; max-width: 90vw; text-align: center; }
+    .key-badge { background: #38bdf8; color: #0f172a; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 900; flex-shrink: 0; }
+
+    /* Gold-Rimmed Bottom GPS Capsule */
+    #bottom-gps-pill { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 23; background: rgba(9, 14, 28, 0.90); border: 1.5px solid #fbbf24; border-radius: 999px; padding: 6px 16px; font-size: 12px; font-weight: 800; color: #f8fafc; white-space: nowrap; max-width: 82vw; overflow: hidden; text-overflow: ellipsis; cursor: pointer; pointer-events: auto; box-shadow: 0 6px 20px rgba(0,0,0,0.65); backdrop-filter: blur(6px); transition: bottom 0.2s; }
+    body.pc-mode #bottom-gps-pill { bottom: 48px; }
+    #bottom-gps-pill .gps-name { color: #fde047; }
+    #bottom-gps-pill .gps-dist { color: #38bdf8; margin-left: 4px; }
+
+    #level-objectives-hud { display: none; position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 22; max-width: 88vw; padding: 5px 14px; border: 1px solid rgba(250,204,21,0.55); border-radius: 10px; background: rgba(11,18,34,0.90); font-size: 11px; text-align: center; pointer-events: none; color: #fef08a; font-weight: 700; word-break: break-word; }
+
+    /* Compact Minimal PC Keybind Hint Bar */
+    #pc-controls-card { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 24; background: rgba(9, 14, 28, 0.86); border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 999px; padding: 5px 14px; display: none; align-items: center; flex-wrap: nowrap; gap: 10px; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,0.55); backdrop-filter: blur(6px); max-width: 96vw; overflow-x: auto; white-space: nowrap; }
+    .pc-key-row { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #cbd5e1; font-weight: 600; }
+    .pc-keycap { background: #1e293b; border: 1px solid #475569; color: #38bdf8; font-size: 9.5px; font-weight: 800; padding: 1.5px 5px; border-radius: 4px; font-family: monospace; }
+
+    /* GTA Cinema Cutscene */
+    #cinema-top-bar, #cinema-bottom-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; z-index: 50; transition: height 0.35s ease; pointer-events: none; }
+    #cinema-top-bar { top: 0; }
+    #cinema-bottom-bar { bottom: 0; }
+    #gta-dialogue-overlay { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); width: min(620px, 92vw); background: rgba(9, 14, 28, 0.92); border: 1px solid #38bdf8; border-radius: 12px; padding: 12px 16px; z-index: 55; display: none; flex-direction: column; gap: 7px; box-shadow: 0 12px 32px rgba(0,0,0,0.8); }
+    #gta-speaker-name { font-size: 13px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase; }
+    #gta-dialogue-text { font-size: 13.5px; color: #f8fafc; line-height: 1.42; min-height: 34px; word-break: break-word; }
+
+    /* Mission Start Briefing Banner */
+    #mission-intro-banner { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); width: min(460px, 90vw); background: rgba(9, 14, 28, 0.92); border: 1.5px solid #fbbf24; border-radius: 12px; padding: 10px 14px; z-index: 38; display: none; flex-direction: column; gap: 4px; box-shadow: 0 10px 28px rgba(0,0,0,0.65); cursor: pointer; pointer-events: auto; backdrop-filter: blur(4px); }
+    #mission-intro-title { font-size: 12.5px; font-weight: 900; color: #fbbf24; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #mission-intro-body { font-size: 11.5px; color: #e2e8f0; line-height: 1.38; }
+    #mission-intro-hint { font-size: 9.5px; color: #94a3b8; text-align: right; }
+
+    /* Mobile Rotate-to-Landscape Caution */
+    #rotate-caution-overlay { position: absolute; inset: 0; z-index: 9500; background: rgba(5, 10, 20, 0.96); display: none; justify-content: center; align-items: center; padding: 20px; text-align: center; }
+    .rotate-card { background: #0f172a; border: 2px solid #f59e0b; border-radius: 16px; padding: 22px; max-width: 340px; }
+
+    /* Phone Mode: Ergonomic Thumb-Zone Joystick + PlayStation Diamond Pad + Drag-to-Move Layout */
+    #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 28; display: none; transition: opacity 0.2s; }
+    #joystick-wrap { position: absolute; bottom: 48px; left: 38px; display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; touch-action: none; }
+    #joystick-zone { position: relative; width: 108px; height: 108px; background: radial-gradient(circle, rgba(15,23,42,0.72) 48%, rgba(30,41,59,0.58) 100%); border: 2px solid rgba(56,189,248,0.48); border-radius: 50%; pointer-events: auto; touch-action: none; box-shadow: inset 0 0 0 16px rgba(15,23,42,0.35), 0 8px 24px rgba(0,0,0,0.55); }
+    #joystick-knob { position: absolute; top: 32px; left: 32px; width: 42px; height: 42px; background: radial-gradient(circle at 35% 30%, #67e8f9, #2563eb); border: 2px solid rgba(255,255,255,0.78); border-radius: 50%; pointer-events: none; box-shadow: 0 4px 14px rgba(37,99,235,0.65); }
+    .joy-move-label { font-size: 9px; font-weight: 800; color: #94a3b8; background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.22); padding: 2px 9px; border-radius: 6px; letter-spacing: 0.6px; }
+
+    #mobile-foot-actions { position: absolute; bottom: 44px; right: 38px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; touch-action: none; }
+    .run-pill-btn { pointer-events: auto; background: rgba(11,18,34,0.88); border: 1.5px solid #fbbf24; color: #fde047; font-size: 10px; font-weight: 900; padding: 5px 16px; border-radius: 999px; letter-spacing: 0.5px; cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 14px rgba(0,0,0,0.55); }
+    .run-pill-btn.active { background: linear-gradient(135deg, #0284c7, #0ea5e9); border-color: #fde047; color: #ffffff; }
+    .ps-diamond-grid { display: grid; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 44px); align-items: center; justify-items: center; pointer-events: auto; }
+    .ps-btn-top { grid-column: 2; grid-row: 1; }
+    .ps-btn-left { grid-column: 1; grid-row: 2; }
+    .ps-btn-right { grid-column: 3; grid-row: 2; }
+    .ps-btn-bottom { grid-column: 2; grid-row: 3; }
+
+    #mobile-drive-actions { position: absolute; bottom: 44px; right: 38px; display: none; grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 44px); align-items: center; justify-items: center; pointer-events: auto; touch-action: none; }
+    .mobile-btn { width: 52px; height: 52px; background: rgba(11, 18, 34, 0.84); border: 2px solid rgba(148,163,184,0.45); border-radius: 50%; color: #f8fafc; font-size: 8.5px; font-weight: 800; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; line-height: 1; touch-action: none; backdrop-filter: blur(4px); box-shadow: 0 6px 18px rgba(0,0,0,0.6); }
+    .mobile-btn .ps-sym { display: inline-flex; align-items: center; justify-content: center; }
+    .mobile-btn:active { transform: scale(0.93); background: rgba(56,189,248,0.45); }
+
+    .ctrl-editing #joystick-wrap,
+    .ctrl-editing #mobile-foot-actions,
+    .ctrl-editing #mobile-drive-actions { pointer-events: auto !important; cursor: move; outline: 2px dashed #fbbf24; outline-offset: 8px; border-radius: 18px; background: rgba(15, 23, 42, 0.45); }
+    .ctrl-editing #joystick-wrap *,
+    .ctrl-editing #mobile-foot-actions *,
+    .ctrl-editing #mobile-drive-actions * { pointer-events: none !important; }
+    #edit-layout-bar { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 45; display: none; align-items: center; gap: 10px; background: rgba(15, 23, 42, 0.96); border: 1.5px solid #fbbf24; border-radius: 999px; padding: 6px 14px; font-size: 11px; font-weight: 700; color: #fde047; pointer-events: auto; box-shadow: 0 10px 28px rgba(0,0,0,0.7); white-space: nowrap; }
+
+    /* Sleek Deep-Dark Minimalist Home Landing Screen */
+    #home-start-screen { background: radial-gradient(circle at 20% 0%, #0b182e 0%, #050a14 82%); background-image: linear-gradient(rgba(56,189,248,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.025) 1px, transparent 1px), radial-gradient(circle at 20% 0%, #0b182e 0%, #050a14 82%); background-size: 32px 32px, 32px 32px, 100% 100%; }
+    .home-shell-box { background: transparent !important; border: none !important; box-shadow: none !important; max-width: 680px !important; width: 100% !important; max-height: 96vh !important; }
+    .home-card { background: rgba(11, 18, 34, 0.92); border: 1px solid rgba(148,163,184,0.16); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); backdrop-filter: blur(10px); }
+    .home-hero-title { font-size: 27px; font-weight: 900; letter-spacing: 1px; background: linear-gradient(90deg, #67e8f9, #a5b4fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .home-mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .mode-tile { background: rgba(11, 18, 34, 0.92); border-radius: 18px; padding: 15px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: 0 10px 26px rgba(0,0,0,0.45); }
+    .mode-tile-hosp { border: 1px solid rgba(20, 184, 166, 0.36); background: linear-gradient(155deg, rgba(13, 39, 44, 0.78), rgba(11, 18, 34, 0.95)); }
+    .mode-tile-col { border: 1px solid rgba(139, 92, 246, 0.38); background: linear-gradient(155deg, rgba(29, 22, 58, 0.78), rgba(11, 18, 34, 0.95)); }
+    .home-pill-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .home-pill-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .home-action-pill { border-radius: 999px !important; padding: 10px 14px !important; font-size: 12px !important; font-weight: 800 !important; justify-content: center; text-decoration: none; border: none !important; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+
+    /* Modals & Contained Boxes */
+    .modal-overlay { position: absolute; inset: 0; background: rgba(5,10,20,0.88); z-index: 100; display: none; justify-content: center; align-items: center; padding: 12px; }
+    .modal-box { background: #0f172a; border: 1px solid #38bdf8; border-radius: 16px; width: 96%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 44px rgba(0,0,0,0.75); }
+    .modal-header { padding: 12px 18px; background: #1e293b; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .modal-title { font-size: 15.5px; font-weight: 800; color: #38bdf8; word-break: break-word; display: flex; align-items: center; gap: 8px; }
+    .modal-close { background: none; border: none; color: #94a3b8; font-size: 26px; cursor: pointer; line-height: 1; flex-shrink: 0; }
+    .modal-body { padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 13px; line-height: 1.5; word-break: normal; overflow-wrap: break-word; }
+    .modal-footer { padding: 10px 18px; background: #1e293b; border-top: 1px solid #334155; display: flex; justify-content: flex-end; gap: 8px; }
+    .dept-card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; overflow: hidden; }
+    .dept-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+    .dept-stat { background: #0f172a; padding: 7px 10px; border-radius: 8px; border-left: 3px solid #38bdf8; }
+    .dept-stat-label { font-size: 10px; color: #94a3b8; }
+    .dept-stat-val { font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .case-badge { display: inline-block; padding: 2px 7px; border-radius: 5px; font-size: 10px; font-weight: 800; background: #0369a1; color: #e0f2fe; margin-bottom: 4px; white-space: nowrap; flex-shrink: 0; }
+    .case-item-btn { width: 100%; background: #1e293b; border: 1px solid #334155; color: #f8fafc; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; text-align: left; gap: 8px; touch-action: manipulation; }
+    .quiz-option-btn { width: 100%; text-align: left; background: #0f172a; border: 1px solid #475569; color: #f1f5f9; padding: 11px 12px; border-radius: 9px; cursor: pointer; font-size: 13px; word-break: break-word; touch-action: manipulation; }
+    .quiz-option-btn:hover { border-color: #38bdf8; background: #1e293b; }
+    .quiz-option-btn.correct { border-color: #10b981; background: #064e3b; }
+    .quiz-option-btn.wrong { border-color: #f43f5e; background: #4c0519; }
+    #campus-map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+    .map-dept-chip { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 9px; cursor: pointer; touch-action: manipulation; }
+    .map-chip-title { font-weight: 700; color: #38bdf8; font-size: 12px; }
+    .map-chip-sub { font-size: 10px; color: #94a3b8; }
+    #microscope-canvas, #xray-canvas, #icu-monitor-canvas, #delhi-map-canvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid #334155; background: #050a14; display: block; }
+    #delhi-map-canvas { cursor: crosshair; }
+
+    /* Unified Missions Panel & Delhi Pin Card */
+    .mission-tier-hdr { font-size: 10.5px; font-weight: 900; letter-spacing: 0.8px; color: #38bdf8; text-transform: uppercase; margin: 10px 0 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(56,189,248,0.25); }
+    .mission-row { background: rgba(15,23,42,0.92); border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; padding: 11px 13px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .mission-row.active { border-color: #38bdf8; background: linear-gradient(155deg, rgba(14,116,144,0.22), rgba(15,23,42,0.96)); }
+    .mission-row.completed { border-color: #10b981; }
+    .mission-row.locked { opacity: 0.62; border-color: #334155; }
+    .mission-status-pill { font-size: 9.5px; font-weight: 900; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.4px; }
+    .st-active { background: #0284c7; color: #ffffff; }
+    .st-completed { background: #059669; color: #ecfdf5; }
+    .st-locked { background: #334155; color: #cbd5e1; }
+    .delhi-pin-card { background: rgba(15, 23, 42, 0.96); border: 1.5px solid #38bdf8; border-radius: 12px; padding: 12px 14px; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+
+    .exam-tools-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .exam-opts-grid { display: flex; flex-direction: column; gap: 7px; }
+    .equip-pick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+    .exam-lab-strip { font-size: 12px; color: #cbd5e1; margin-top: 8px; padding: 7px; background: #0f172a; border-radius: 6px; }
+
+    @media (max-width: 900px), (max-height: 520px) {
+      #hud-top { top: 6px; left: 6px; right: 6px; }
+      .hud-pill { padding: 4px 7px; gap: 4px; max-width: calc(100vw - 82px); background: rgba(11,18,34,0.86); border-radius: 12px; }
+      #btn-switch-char-hud { display: none; }
+      .hud-dock-btn { padding: 3px 7px; font-size: 9.5px; min-height: 24px; }
+      #quick-buttons { width: min(272px, calc(100vw - 16px)); max-height: 70vh; }
+      #minimap-wrapper { width: 66px; height: 66px; opacity: 0.88; }
+      .minimap-btn-hint { bottom: 4px; left: 10px; right: 10px; font-size: 7px; }
+      #level-objectives-hud { top: 48px; bottom: auto; font-size: 10px; padding: 4px 10px; max-width: calc(100vw - 96px); background: rgba(15,23,42,0.82); }
+      #bottom-gps-pill { bottom: 10px; padding: 4px 12px; font-size: 10.5px; max-width: 54vw; }
+      body.pc-mode #bottom-gps-pill { bottom: 44px; }
+      #mission-intro-banner { top: 46px; width: min(390px, 86vw); padding: 8px 11px; border-radius: 10px; }
+      #mission-intro-title { font-size: 11.5px; }
+      #mission-intro-body { font-size: 10.5px; line-height: 1.32; }
+      #notification-banner { top: auto; bottom: 148px; font-size: 10.5px; padding: 5px 12px; }
+      #interact-prompt { bottom: 64px; padding: 5px 12px; font-size: 11px; }
+      #joystick-wrap { bottom: 30px; left: 22px; gap: 3px; }
+      #joystick-zone { width: 92px; height: 92px; box-shadow: inset 0 0 0 13px rgba(15,23,42,0.35), 0 6px 18px rgba(0,0,0,0.55); }
+      #joystick-knob { top: 27px; left: 27px; width: 36px; height: 36px; }
+      #mobile-foot-actions { bottom: 26px; right: 22px; gap: 5px; }
+      .ps-diamond-grid { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 38px); }
+      #mobile-drive-actions { bottom: 26px; right: 22px; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 39px); }
+      .mobile-btn { width: 45px; height: 45px; font-size: 7.5px; }
+      .run-pill-btn { padding: 3px 12px; font-size: 9px; }
+      #vehicle-hud { right: 14px; bottom: 162px; padding: 4px 9px; }
+      #veh-speed-val { font-size: 14px; }
+      #pc-controls-card { bottom: 8px; padding: 4px 10px; gap: 7px; }
+
+      /* Home Screen Responsive */
+      .home-mode-grid, .home-pill-row3 { grid-template-columns: 1fr; }
+      .home-hero-title { font-size: 22px; }
+
+      /* Compact Story Mode Dialogue on Phone */
+      #gta-dialogue-overlay { bottom: 22px; width: min(460px, 86vw); padding: 8px 11px; gap: 4px; border-radius: 10px; }
+      #gta-speaker-name { font-size: 11px; }
+      #gta-dialogue-text { font-size: 11.5px; line-height: 1.34; min-height: 22px; max-height: 68px; overflow-y: auto; }
+      #gta-dialogue-overlay .btn-icon { padding: 4px 10px; font-size: 10.5px; min-height: 28px; }
+
+      /* Compact Question, Consultation & Info Modals on Phone */
+      .modal-overlay { padding: 6px; }
+      .modal-box { width: 92%; max-width: 540px; max-height: 85vh; border-radius: 12px; }
+      .modal-header { padding: 7px 12px; }
+      .modal-title { font-size: 12.5px; line-height: 1.25; }
+      .modal-close { font-size: 20px; }
+      .modal-body { padding: 8px 10px; font-size: 11.5px; line-height: 1.34; }
+      .modal-footer { padding: 6px 10px; gap: 6px; }
+      .modal-footer .btn-icon { padding: 4px 10px; font-size: 11px; min-height: 28px; }
+      .dept-card { padding: 7px 9px; margin-bottom: 6px; border-radius: 9px; }
+      .dept-stat-grid { grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0; }
+      .dept-stat { padding: 4px 6px; }
+      .dept-stat-label { font-size: 8.5px; }
+      .dept-stat-val { font-size: 10.5px; }
+      .quiz-option-btn { padding: 7px 9px; font-size: 11px; line-height: 1.28; border-radius: 7px; }
+      .exam-tools-row { gap: 4px; margin-top: 4px; }
+      .exam-tools-row .btn-icon { padding: 4px 8px; font-size: 10px; min-height: 26px; }
+      .exam-lab-strip { font-size: 10.5px; margin-top: 5px; padding: 5px 7px; }
+      .exam-opts-grid { gap: 5px; }
+      .equip-pick-grid { grid-template-columns: repeat(2, 1fr); gap: 5px; margin-top: 6px; }
+      #microscope-canvas, #xray-canvas, #icu-monitor-canvas, #delhi-map-canvas { max-height: 36vh; object-fit: contain; }
+    }
+    @media (max-height: 500px) and (min-width: 520px) {
+      .modal-box { max-width: 560px; max-height: 86vh; }
+      .exam-opts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+      .home-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .home-pill-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      #btn-cycle-view, #btn-cycle-equip { display: none; }
+      #level-objectives-hud { top: 72px; max-width: 92vw; }
+      #mission-intro-banner { top: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Mobile Portrait Rotate-to-Landscape Caution -->
+  <div id="rotate-caution-overlay">
+    <div class="rotate-card">
+      <div style="margin-bottom:10px;color:#fbbf24;display:inline-flex;justify-content:center;">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      </div>
+      <h3 style="color:#fbbf24;margin-bottom:8px;">Rotate Your Phone</h3>
+      <p style="font-size:13px;color:#e2e8f0;margin-bottom:14px;">
+        Please rotate your phone to <strong>Landscape Mode</strong> for full 3D view &amp; touch controls.
+      </p>
+      <button class="btn-icon" id="btn-dismiss-rotate" style="background:#0284c7;width:100%;justify-content:center;padding:10px;">Continue Anyway</button>
+    </div>
+  </div>
+
+  <!-- GTA Cinema Letterbox & Dialogue -->
+  <div id="cinema-top-bar"></div>
+  <div id="cinema-bottom-bar"></div>
+  <div id="gta-dialogue-overlay">
+    <div id="gta-speaker-name">Speaker</div>
+    <div id="gta-dialogue-text">...</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn-icon" id="btn-gta-skip">Skip</button>
+      <button class="btn-icon" id="btn-gta-next" style="background:#0284c7;border-color:#38bdf8;">Next</button>
+    </div>
+  </div>
+
+  <!-- Sleek Top Pill Dock HUD -->
+  <div id="hud-top">
+    <div>
+      <div class="hud-pill">
+        <span class="badge-role" id="txt-role-badge">Player</span>
+        <span class="badge-lvl" id="txt-level-badge" title="Tap to view mission briefing">LVL 1</span>
+        <span class="badge-rev" id="txt-rev-badge">&#8377;3,500</span>
+        <span style="font-size:10px;color:#cbd5e1;">Flr <strong id="txt-current-floor">G</strong></span>
+        <button class="btn-icon hud-dock-btn" id="btn-college-hub-hud" style="display:none;background:#6d28d9;border-color:#c4b5fd;color:#ffffff;">Study Hub</button>
+        <button class="btn-icon hud-dock-btn" id="btn-cycle-view">3rd Person</button>
+        <button class="btn-icon hud-dock-btn" id="btn-cycle-equip">Stethoscope</button>
+        <button class="btn-icon hud-dock-btn" id="btn-toggle-input-mode" title="Switch Phone / PC Layout">Mode: Phone</button>
+        <button class="btn-icon hud-dock-btn" id="btn-switch-char-hud">Role</button>
+        <button class="btn-icon hud-dock-btn" id="btn-hide-controls" title="Hide/Show On-Screen Buttons">Hide</button>
+        <button class="btn-icon hud-dock-btn" id="btn-fullscreen" title="Fullscreen &amp; Rotate">Full</button>
+        <button class="btn-icon hud-dock-btn" id="btn-toggle-tools">
+          <svg class="ui-svg" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          Menu
+        </button>
+      </div>
+      <div id="quick-buttons">
+        <div class="menu-section-label">Settings</div>
+        <label class="menu-list-row" for="sw-day-night">
+          <span class="menu-row-left">
+            <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <span>Day / Night Mode <span class="menu-row-sub" id="lbl-day-night">(Day)</span></span>
+          </span>
+          <span class="toggle-switch"><input type="checkbox" id="sw-day-night"><span class="toggle-slider"></span></span>
+        </label>
+        <label class="menu-list-row" for="sw-view-mode">
+          <span class="menu-row-left">
+            <svg class="ui-svg" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>1st Person View</span>
+          </span>
+          <span class="toggle-switch"><input type="checkbox" id="sw-view-mode"><span class="toggle-slider"></span></span>
+        </label>
+        <label class="menu-list-row" for="sw-auto-sprint">
+          <span class="menu-row-left">
+            <svg class="ui-svg" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Auto-Sprint</span>
+          </span>
+          <span class="toggle-switch"><input type="checkbox" id="sw-auto-sprint"><span class="toggle-slider"></span></span>
+        </label>
+        <label class="menu-list-row" for="sw-gps-bar">
+          <span class="menu-row-left">
+            <svg class="ui-svg" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+            <span>GPS Bar</span>
+          </span>
+          <span class="toggle-switch"><input type="checkbox" id="sw-gps-bar" checked><span class="toggle-slider"></span></span>
+        </label>
+        <label class="menu-list-row" for="sw-input-mode">
+          <span class="menu-row-left">
+            <svg class="ui-svg" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            <span>Phone Touch Controls</span>
+          </span>
+          <span class="toggle-switch"><input type="checkbox" id="sw-input-mode"><span class="toggle-slider"></span></span>
+        </label>
+        <label class="menu-list-row" for="sw-edit-layout">
+          <span class="menu-row-left">
+            <svg class="ui-svg" viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+            <span>Move Controls</span>
+          </span>
+          <span class="toggle-switch"><input type="checkbox" id="sw-edit-layout"><span class="toggle-slider"></span></span>
+        </label>
+
+        <div class="menu-divider"></div>
+        <div class="menu-section-label">Medical &amp; Hospital</div>
+        <button class="menu-list-row" id="btn-menu-mission">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="7"/></svg>Mission Info</span>
+        </button>
+        <button class="menu-list-row" id="btn-menu-role">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>Switch Role</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-pathology">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/></svg>Microscope</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-radiology">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></svg>X-Ray</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-icu-screen">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><polyline points="2 12 6 12 9 4 14 20 17 12 22 12"/></svg>ICU Defib</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-ncert">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Medical Library</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-college">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><polygon points="12 3 2 9 12 15 22 9 12 3"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>College Study NExT</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-fmge">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>NMC Rules</span>
+        </button>
+
+        <div class="menu-divider"></div>
+        <div class="menu-section-label">Navigation &amp; System</div>
+        <button class="menu-list-row" id="btn-home-menu">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Levels (1 - 10)</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-map">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>Delhi Medical Map</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-history-menu">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>History</span>
+        </button>
+        <button class="menu-list-row" id="btn-open-settings">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1.03 1.44 1.1H21a2 2 0 1 1 0 4h-.09c-.65.07-1.18.5-1.44 1.1z"/></svg>Controls &amp; Performance</span>
+        </button>
+        <button class="menu-list-row" id="btn-reset-ctrl-pos">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>Reset Control Positions</span>
+        </button>
+        <button class="menu-list-row menu-row-danger" id="btn-back-to-home">
+          <span class="menu-row-left"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Back to Home</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="minimap-wrapper" title="Open City Map">
+      <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      <div class="minimap-btn-hint">MAP [M]</div>
+    </div>
+  </div>
+
+  <div id="edit-layout-bar">
+    <span>Drag Joystick or Action Pad to reposition</span>
+    <button class="btn-icon hud-dock-btn" id="btn-edit-reset">Reset</button>
+    <button class="btn-icon hud-dock-btn" id="btn-edit-done" style="background:#059669;border-color:#34d399;">Done</button>
+  </div>
+
+  <div id="vehicle-hud">
+    <div><div id="veh-name-val">108 Ambulance</div></div>
+    <div id="veh-speed-val">0 km/h</div>
+  </div>
+
+  <div id="notification-banner"></div>
+  <div id="interact-prompt"><span class="key-badge">E</span><span id="txt-prompt-msg">Interact</span></div>
+  <div id="bottom-gps-pill" title="Tap for Mission Details"><span class="gps-name" id="bottom-gps-text">Dr. Player - GPS: Starting...</span><span class="gps-dist" id="bottom-gps-dist">[0m]</span></div>
+  <div id="level-objectives-hud"><span id="level-objectives-text">GPS Target</span></div>
+  <div id="mission-intro-banner" title="Tap to hide">
+    <div id="mission-intro-title"><span id="mission-intro-title-txt">MISSION BRIEF</span><span style="font-size:11px;color:#94a3b8;">Close</span></div>
+    <div id="mission-intro-body">...</div>
+    <div id="mission-intro-hint">Auto-hides in a few seconds - Tap LVL / GPS badge anytime to view again</div>
+  </div>
+
+  <!-- Compact Bottom Keybind Hint Bar (PC Mode) -->
+  <div id="pc-controls-card">
+    <span class="pc-key-row"><span class="pc-keycap">W A S D</span>Move</span>
+    <span class="pc-key-row"><span class="pc-keycap">Shift</span>Sprint</span>
+    <span class="pc-key-row"><span class="pc-keycap">Space</span>Jump</span>
+    <span class="pc-key-row"><span class="pc-keycap">E</span>Treat</span>
+    <span class="pc-key-row"><span class="pc-keycap">F</span>Drive</span>
+    <span class="pc-key-row"><span class="pc-keycap">Q</span>Tool</span>
+    <span class="pc-key-row"><span class="pc-keycap">V</span>View</span>
+    <span class="pc-key-row"><span class="pc-keycap">M</span>Map</span>
+    <span class="pc-key-row"><span class="pc-keycap">Tab</span>Menu</span>
+  </div>
+
+  <!-- Phone Mode: Ergonomic Thumb-Zone MOVE Joystick + PlayStation Diamond Pad -->
+  <div id="mobile-controls">
+    <div id="joystick-wrap">
+      <div id="joystick-zone"><div id="joystick-knob"></div></div>
+      <div class="joy-move-label">MOVE</div>
+    </div>
+    <div id="mobile-foot-actions">
+      <button class="run-pill-btn" id="m-btn-run">R1 - RUN</button>
+      <div class="ps-diamond-grid">
+        <button class="mobile-btn ps-btn-top" id="m-btn-equip" style="border-color:rgba(16,185,129,0.85);color:#6ee7b7;"><span class="ps-sym"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><polygon points="12 4 21 19 3 19"/></svg></span><span>TOOL</span></button>
+        <button class="mobile-btn ps-btn-left" id="m-btn-interact" style="border-color:rgba(192,132,252,0.85);color:#e9d5ff;"><span class="ps-sym"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></span><span>TREAT</span></button>
+        <button class="mobile-btn ps-btn-right" id="m-btn-vehicle" style="border-color:rgba(251,113,133,0.85);color:#fecdd3;"><span class="ps-sym"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="8"/></svg></span><span>DRIVE</span></button>
+        <button class="mobile-btn ps-btn-bottom" id="m-btn-jump" style="border-color:rgba(96,165,250,0.85);color:#bfdbfe;"><span class="ps-sym"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></span><span>JUMP</span></button>
+      </div>
+    </div>
+    <div id="mobile-drive-actions">
+      <button class="mobile-btn ps-btn-top" id="m-btn-gas" style="border-color:rgba(16,185,129,0.85);color:#6ee7b7;"><span class="ps-sym"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 5 20 18 4 18"/></svg></span><span>GAS</span></button>
+      <button class="mobile-btn ps-btn-left" id="m-btn-siren" style="border-color:rgba(56,189,248,0.85);color:#bae6fd;"><span class="ps-sym"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 18h10M8 18v-5a4 4 0 0 1 8 0v5M12 3v3"/></svg></span><span>SIREN</span></button>
+      <button class="mobile-btn ps-btn-right" id="m-btn-exit-veh" style="border-color:rgba(251,191,36,0.85);color:#fde047;"><span class="ps-sym"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="8"/></svg></span><span>EXIT</span></button>
+      <button class="mobile-btn ps-btn-bottom" id="m-btn-brake" style="border-color:rgba(244,63,94,0.85);color:#fecdd3;"><span class="ps-sym"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span><span>BRK</span></button>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-overlay" id="modal-dept">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title" id="dept-modal-title">Info</div><button class="modal-close" id="btn-close-dept">&times;</button></div>
+      <div class="modal-body" id="dept-modal-body"></div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-dept-action" style="background:#0284c7;">Confirm</button><button class="btn-icon" id="btn-dept-cancel">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-patient-exam">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title" id="patient-modal-title">Consultation</div><button class="modal-close" id="btn-close-exam">&times;</button></div>
+      <div class="modal-body" id="patient-modal-body"></div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-exam-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-pathology">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">Compound Light Microscope</div><button class="modal-close" id="btn-close-pathology">&times;</button></div>
+      <div class="modal-body">
+        <div id="microscope-slide-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+        <canvas id="microscope-canvas" width="600" height="240"></canvas>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0;background:#1e293b;padding:10px;border-radius:8px;">
+          <div>
+            <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Magnification:</div>
+            <div style="display:flex;gap:5px;">
+              <button class="btn-icon micro-mag-btn" data-mag="10">10x</button>
+              <button class="btn-icon micro-mag-btn" data-mag="40">40x</button>
+              <button class="btn-icon micro-mag-btn" data-mag="100">100x Oil</button>
+            </div>
+          </div>
+          <div><label style="font-size:11px;color:#94a3b8;">Focus Knob:</label><input type="range" id="micro-focus-slider" min="0" max="100" value="55" style="width:100%;"></div>
+          <div><label style="font-size:11px;color:#94a3b8;">Light:</label><input type="range" id="micro-light-slider" min="50" max="125" value="95" style="width:100%;"></div>
+        </div>
+        <div class="dept-card"><strong style="color:#38bdf8;" id="lab-smear-title">Normal</strong><div style="font-size:11px;color:#fbbf24;" id="lab-smear-ref"></div><p style="font-size:12px;color:#cbd5e1;margin-top:4px;" id="lab-smear-desc"></p></div>
+        <div class="dept-card" id="lab-quiz-box"></div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-pathology-footer">Close Lab</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-radiology">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">Digital Radiology &amp; Trauma X-Ray</div><button class="modal-close" id="btn-close-rad">&times;</button></div>
+      <div class="modal-body">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          <button class="btn-icon" id="rad-tab-chest">Chest X-Ray</button>
+          <button class="btn-icon" id="rad-tab-pneumo">Pneumonia X-Ray</button>
+          <button class="btn-icon" id="rad-tab-brain">Brain CT</button>
+          <button class="btn-icon" id="rad-tab-knee">Knee Fracture X-Ray</button>
+        </div>
+        <canvas id="xray-canvas" width="512" height="256"></canvas>
+        <div class="dept-card" style="margin-top:10px;">
+          <strong style="color:#38bdf8;" id="rad-scan-title">X-Ray</strong>
+          <p style="font-size:12px;color:#cbd5e1;margin-top:4px;" id="rad-scan-notes"></p>
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button class="btn-icon" id="btn-rad-clear-ortho" style="background:#059669;border-color:#34d399;">Approve Orthopedic Cast Clearance</button>
+            <span id="rad-ortho-status" style="font-size:11px;color:#94a3b8;">Inspect Knee Fracture X-Ray to clear patient</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-rad-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-icu">
+    <div class="modal-box">
+      <div class="modal-header"><div class="modal-title">ICU Monitor &amp; Defibrillator</div><button class="modal-close" id="btn-close-icu">&times;</button></div>
+      <div class="modal-body">
+        <canvas id="icu-monitor-canvas" width="600" height="180"></canvas>
+        <div id="icu-code-blue-msg" style="margin:8px 0;font-weight:700;color:#34d399;">Normal Sinus Rhythm - PR: 160 ms - QRS: 80 ms</div>
+        <div class="dept-stat-grid">
+          <div class="dept-stat"><div class="dept-stat-label">ECG</div><div class="dept-stat-val" id="icu-hr-val">76 bpm</div></div>
+          <div class="dept-stat"><div class="dept-stat-label">SpO2</div><div class="dept-stat-val" id="icu-spo2-val">99 %</div></div>
+          <div class="dept-stat"><div class="dept-stat-label">BP</div><div class="dept-stat-val">118/76</div></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn-icon" id="btn-icu-simulate-vf" style="border-color:#fbbf24;">Code Blue (VFib)</button>
+          <button class="btn-icon" id="btn-icu-defib" style="background:#b91c1c;">Deliver 200J Shock</button>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-icu-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-map">
+    <div class="modal-box" style="max-width:780px;">
+      <div class="modal-header"><div class="modal-title">Delhi Medical Colleges &amp; Hospitals Map</div><button class="modal-close" id="btn-close-map">&times;</button></div>
+      <div class="modal-body">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">Tap any Delhi Hospital/College pin on the map to view department details, set 3D GPS waypoint, or fast travel.</div>
+        <canvas id="delhi-map-canvas" width="720" height="360"></canvas>
+        <div id="delhi-pin-info-card" class="delhi-pin-card"></div>
+        <div id="campus-map-grid"></div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-map-footer">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-role">
+    <div class="modal-box" style="max-width:560px;">
+      <div class="modal-header"><div class="modal-title">Switch Role</div><button class="modal-close" id="btn-close-role">&times;</button></div>
+      <div class="modal-body">
+        <button class="case-item-btn" data-switch-role="doctor"><div><strong style="color:#38bdf8;">Resident Doctor</strong><div style="font-size:11px;color:#94a3b8;">OPD/ER Diagnosis &amp; Stethoscope</div></div><span>Select</span></button>
+        <button class="case-item-btn" data-switch-role="paramedic"><div><strong style="color:#fb7185;">108 Paramedic</strong><div style="font-size:11px;color:#94a3b8;">WHO ABCDE &amp; Ambulance/Bike Rescue</div></div><span>Select</span></button>
+        <button class="case-item-btn" data-switch-role="pathologist"><div><strong style="color:#a78bfa;">Lab Pathologist</strong><div style="font-size:11px;color:#94a3b8;">100x Compound Microscope &amp; Lab</div></div><span>Select</span></button>
+        <button class="case-item-btn" data-switch-role="nurse"><div><strong style="color:#34d399;">Senior ICU Nurse</strong><div style="font-size:11px;color:#94a3b8;">ICU Defibrillator &amp; Ward Vitals</div></div><span>Select</span></button>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-role-footer">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-settings">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-header"><div class="modal-title">Controls &amp; Performance</div><button class="modal-close" id="btn-close-settings">&times;</button></div>
+      <div class="modal-body">
+        <div class="dept-card" style="display:flex;flex-direction:column;gap:9px;">
+          <label style="display:flex;justify-content:space-between;"><span>Voices, Siren &amp; SFX:</span><input type="checkbox" id="chk-audio" checked></label>
+          <label style="display:flex;justify-content:space-between;"><span>Shadows:</span><input type="checkbox" id="chk-shadows"></label>
+          <label style="display:flex;justify-content:space-between;"><span>Mobile Touch Controls:</span><input type="checkbox" id="chk-touch-controls"></label>
+          <div id="perf-stats-line" style="font-size:11px;color:#34d399;font-family:monospace;padding-top:4px;border-top:1px solid #334155;">FPS: -- | Draw Calls: --</div>
+        </div>
+        <div class="dept-card" style="font-size:12px;color:#cbd5e1;">
+          <strong style="color:#fbbf24;">PC Keys:</strong> [WASD] Move - [Shift] Sprint - [Space] Jump - [E] Treat - [F] Drive - [Q] Tool - [V] View - [M] Map - [Tab] Menu<br><br>
+          <strong style="color:#38bdf8;">Mobile:</strong> Left Joystick - Right Touch Look - Triangle Tool - Square Treat - Circle Drive - Cross Jump
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-settings-footer">Close</button></div>
+    </div>
+  </div>
+
+  <!-- Trailer Modal -->
+  <div class="modal-overlay" id="modal-trailer" style="z-index:10005;">
+    <div class="modal-box" style="max-width:680px;border-color:#f472b6;">
+      <div class="modal-header"><div class="modal-title">MedPulse 3D - Official Trailer</div><button class="modal-close" id="btn-close-trailer">&times;</button></div>
+      <div class="modal-body">
+        <video id="trailer-video" src="MedPulse3D_Trailer.mp4" controls playsinline style="width:100%;border-radius:10px;border:1px solid #334155;background:#050a14;display:block;"></video>
+      </div>
+      <div class="modal-footer"><button class="btn-icon" id="btn-close-trailer-footer">Close Trailer</button></div>
+    </div>
+  </div>
+
+  <!-- Sleek Minimalist Start Screen -->
+  <div class="modal-overlay" id="home-start-screen" style="display:flex;z-index:9999;">
+    <div class="modal-box home-shell-box">
+      <div class="modal-body" style="padding:10px 14px;">
+        <div id="home-landing-view" style="text-align:center;">
+          <!-- Hero Header Card -->
+          <div class="home-card" style="position:relative;padding:18px 16px;">
+            <button class="btn-icon" id="btn-home-audio-toggle" style="position:absolute;top:12px;right:12px;border-radius:50%;width:34px;height:34px;padding:0;background:rgba(30,41,59,0.85);" title="Toggle Audio">
+              <svg class="ui-svg-lg" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+            <div style="display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-bottom:4px;">
+              <span style="width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#0f766e,#2563eb);display:inline-flex;align-items:center;justify-content:center;color:#e0f2fe;box-shadow:0 4px 14px rgba(14,165,233,0.4);">
+                <svg class="ui-svg-lg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+              <span class="home-hero-title">MEDPULSE 3D</span>
+            </div>
+            <p style="color:#94a3b8;font-size:12px;font-weight:600;margin-bottom:6px;">Open-World Medical Simulation</p>
+            <span style="display:inline-block;background:#0f172a;border:1px solid #334155;padding:3px 14px;border-radius:999px;font-size:11px;color:#94a3b8;">Created by <strong style="color:#38bdf8;">Vipin</strong></span>
+          </div>
+
+          <!-- Empty Player Name Input Card -->
+          <div class="home-card" style="text-align:left;padding:12px 16px;">
+            <label for="input-player-name" style="font-size:10px;color:#38bdf8;font-weight:800;display:block;margin-bottom:7px;letter-spacing:0.6px;">PLAYER NAME</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="input-player-name" type="text" maxlength="22" placeholder="Your Name" autocomplete="off" style="flex:1;min-width:160px;padding:9px 12px;border-radius:10px;border:1px solid #334155;background:#070d19;color:#f8fafc;font-size:13px;">
+              <button class="btn-icon" id="btn-save-player-name" style="background:linear-gradient(135deg,#10b981,#0f766e);border:none;padding:9px 16px;border-radius:10px;font-size:12.5px;">Save Name</button>
+            </div>
+          </div>
+
+          <!-- Classic Dual Mode Cards: Hospital Practical Mode + Medical College Study Mission -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:10px;">
+            <div class="home-card" style="margin:0;text-align:left;border-color:rgba(20,184,166,0.36);background:linear-gradient(155deg,rgba(13,39,44,0.78),rgba(11,18,34,0.95));padding:15px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="width:40px;height:40px;border-radius:11px;background:rgba(20,184,166,0.16);border:1px solid rgba(45,212,191,0.3);display:inline-flex;align-items:center;justify-content:center;color:#5eead4;flex-shrink:0;">
+                  <svg class="ui-svg-lg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                </span>
+                <div>
+                  <div style="font-size:10px;color:#5eead4;font-weight:800;letter-spacing:0.5px;">3D OPEN-WORLD SIM</div>
+                  <div style="font-size:15.5px;color:#f8fafc;font-weight:900;line-height:1.2;">HOSPITAL PRACTICAL MODE</div>
+                </div>
+              </div>
+              <button class="btn-icon" id="btn-play-now-hero" style="width:100%;background:linear-gradient(135deg,#0d9488,#0f766e);border:none;padding:11px 14px;font-size:13px;font-weight:900;border-radius:11px;box-shadow:0 6px 16px rgba(13,148,136,0.35);">PLAY HOSPITAL MODE</button>
+            </div>
+
+            <div class="home-card" style="margin:0;text-align:left;border-color:rgba(139,92,246,0.36);background:linear-gradient(155deg,rgba(36,24,68,0.78),rgba(11,18,34,0.95));padding:15px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="width:40px;height:40px;border-radius:11px;background:rgba(139,92,246,0.16);border:1px solid rgba(167,139,250,0.3);display:inline-flex;align-items:center;justify-content:center;color:#c4b5fd;flex-shrink:0;">
+                  <svg class="ui-svg-lg" viewBox="0 0 24 24"><polygon points="12 3 2 9 12 15 22 9 12 3"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                </span>
+                <div>
+                  <div style="font-size:10px;color:#c4b5fd;font-weight:800;letter-spacing:0.5px;">MBBS &amp; EXAM HUB</div>
+                  <div style="font-size:15.5px;color:#f8fafc;font-weight:900;line-height:1.2;">MEDICAL COLLEGE STUDY</div>
+                </div>
+              </div>
+              <button class="btn-icon" id="btn-open-college-hero" style="width:100%;background:linear-gradient(135deg,#7c3aed,#4f46e5);border:none;padding:11px 14px;font-size:13px;font-weight:900;border-radius:11px;box-shadow:0 6px 16px rgba(109,40,217,0.35);">GO FOR STUDY MISSION</button>
+            </div>
+          </div>
+
+          <!-- Action Pills -->
+          <div class="home-pill-row3" style="margin-bottom:8px;">
+            <button class="btn-icon home-action-pill" id="btn-watch-trailer" style="background:linear-gradient(110deg,#e11d48,#be185d);">Trailer</button>
+            <button class="btn-icon home-action-pill" id="btn-home-delhi-map" style="background:linear-gradient(110deg,#0284c7,#1d4ed8);">Delhi Map</button>
+            <button class="btn-icon home-action-pill" id="btn-home-history" style="background:linear-gradient(110deg,#f59e0b,#d97706);color:#ffffff;">History</button>
+          </div>
+
+          <div class="home-pill-row3">
+            <a href="https://www.instagram.com/x_vipinraj_x/" target="_blank" rel="noopener noreferrer" class="btn-icon home-action-pill" style="background:linear-gradient(110deg,#f43f5e,#9333ea);font-size:11px !important;">Instagram @x_vipinraj_x</a>
+            <a href="https://github.com/vipinbytes" target="_blank" rel="noopener noreferrer" class="btn-icon home-action-pill" style="background:#172136;border:1px solid #334155 !important;font-size:11px !important;">GitHub: vipinbytes</a>
+            <a href="https://github.com/vipinraj8/MedicalCity/releases" target="_blank" rel="noopener noreferrer" class="btn-icon home-action-pill" style="background:linear-gradient(110deg,#10b981,#047857);font-size:11px !important;">Android APK (GitHub)</a>
+          </div>
+
+          <div style="font-size:10px;color:#64748b;padding:4px 8px;">Educational &amp; entertainment simulation only - not for real-world medical diagnosis or treatment.</div>
+        </div>
+
+        <div id="start-levels-view" class="home-card" style="display:none;border-color:rgba(56,189,248,0.4);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#38bdf8;">Select Level (Clear Level 1 to Unlock Next)</strong>
+            <button class="btn-icon" id="btn-levels-back-home">Home</button>
+          </div>
+          <div id="start-levels-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;"></div>
+          <button class="btn-icon" id="btn-start-free-roam" style="margin-top:10px;width:100%;justify-content:center;padding:10px;background:#0f766e;border-color:#14b8a6;">Free Roam Mode (All Vehicles &amp; Campus)</button>
+        </div>
+
+        <div id="start-briefing-view" class="home-card" style="display:none;border-color:rgba(56,189,248,0.4);">
+          <h3 id="brief-level-title" style="color:#38bdf8;margin-bottom:10px;">LEVEL 1</h3>
+          <div class="dept-card">
+            <div style="font-size:11px;color:#fbbf24;font-weight:800;">YOUR ROLE</div>
+            <div id="brief-who" style="font-size:14px;color:#f8fafc;margin-top:4px;"></div>
+          </div>
+          <div class="dept-card">
+            <div style="font-size:11px;color:#34d399;font-weight:800;">MISSION OBJECTIVE</div>
+            <div id="brief-what" style="font-size:14px;color:#f8fafc;margin-top:4px;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:14px;">
+            <button class="btn-icon" id="btn-brief-back">Back</button>
+            <button class="btn-icon" id="btn-brief-start" style="background:#0284c7;border-color:#38bdf8;padding:9px 20px;font-size:14px;">Start Mission</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modal-victory" style="z-index:10002;">
+    <div class="modal-box" style="max-width:480px;text-align:center;border-color:#10b981;">
+      <div class="modal-header" style="background:#065f46;justify-content:center;"><div class="modal-title" style="color:#ecfdf5;">MISSION COMPLETE</div></div>
+      <div class="modal-body">
+        <h3 id="victory-role-title" style="color:#34d399;margin-bottom:8px;">Level Complete</h3>
+        <p id="victory-role-desc" style="color:#e2e8f0;margin-bottom:10px;"></p>
+        <div class="dept-card" id="victory-next-mission-box" style="text-align:left;border-color:#38bdf8;margin-bottom:14px;"></div>
+        <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;">
+          <button class="btn-icon" id="btn-victory-restart" style="background:#059669;border-color:#34d399;padding:10px 20px;font-size:14px;">Okay - Next Level</button>
+          <button class="btn-icon" id="btn-victory-home" style="background:#0284c7;border-color:#38bdf8;padding:10px 16px;font-size:13px;">Home Screen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Accident / Car Collision Game Over Modal -->
+  <div class="modal-overlay" id="modal-gameover" style="z-index:10004;">
+    <div class="modal-box" style="max-width:440px;text-align:center;border-color:#f43f5e;">
+      <div class="modal-header" style="background:#881337;justify-content:center;"><div class="modal-title" style="color:#ffe4e6;">GAME OVER - COLLISION</div></div>
+      <div class="modal-body">
+        <h3 style="color:#fb7185;margin-bottom:8px;">Vehicle Crash / Accident</h3>
+        <p id="gameover-reason" style="color:#e2e8f0;margin-bottom:14px;">High-speed collision. Restart physics and mission.</p>
+        <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:10px;">
+          <button class="btn-icon" id="btn-gameover-restart" style="background:#dc2626;border-color:#fb7185;padding:10px 20px;font-size:14px;">Restart Mission</button>
+          <button class="btn-icon" id="btn-gameover-home" style="background:#1e293b;padding:10px 16px;font-size:13px;">Home Screen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Medical College Study Hub Modal -->
+  <div class="modal-overlay" id="modal-college-study" style="z-index:10006;">
+    <div class="modal-box" style="max-width:740px;border-color:#a78bfa;">
+      <div class="modal-header" style="background:linear-gradient(135deg,#1e1b4b,#312e81);">
+        <div class="modal-title" style="color:#ddd6fe;">Medical College - Study &amp; Quiz Hub</div>
+        <button class="modal-close" id="btn-close-college">&times;</button>
+      </div>
+      <div class="modal-body" id="college-study-body"></div>
+      <div class="modal-footer">
+        <button class="btn-icon" id="btn-college-reshuffle" style="background:#6d28d9;border-color:#c4b5fd;">Shuffle MCQs</button>
+        <button class="btn-icon" id="btn-close-college-footer">Close Study Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Game History Modal -->
+  <div class="modal-overlay" id="modal-history" style="z-index:10003;">
+    <div class="modal-box" style="max-width:560px;border-color:#fbbf24;">
+      <div class="modal-header"><div class="modal-title" style="color:#fbbf24;">Saved Level &amp; Cash History</div><button class="modal-close" id="btn-close-history">&times;</button></div>
+      <div class="modal-body" id="history-list-body"></div>
+      <div class="modal-footer">
+        <button class="btn-icon" id="btn-clear-history" style="background:#7f1d1d;border-color:#f43f5e;">Reset Save</button>
+        <button class="btn-icon" id="btn-close-history-footer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/medical-city-textures.js"></script>
+  <script src="js/medical-city-audio.js"></script>
+  <script src="js/medical-city-data.js"></script>
+  <script src="js/medical-city-vehicles.js"></script>
+  <script src="js/medical-city-world.js"></script>
+  <script src="js/medical-city-lab.js"></script>
+  <script src="js/medical-city-game.js"></script>
+</body>
+</html>

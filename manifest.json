@@ -1,0 +1,10 @@
+{
+  "name": "MedPulse 3D — Hospital Practical & College Study",
+  "short_name": "MedPulse 3D",
+  "description": "Open-world 3D Hospital Practical & Medical College NExT PG Study Simulation created by Vipin.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050a14",
+  "theme_color": "#0f172a"
+}

@@ -1,0 +1,7 @@
+Real Media Sources (Wikimedia Commons):
+- xray_chest.jpg: Normal posteroanterior chest radiograph (Mikael Haggstrom, CC0 Public Domain)
+- xray_pneumonia.jpg: X-ray of lobar pneumonia (Mikael Haggstrom, CC0 Public Domain)
+- ct_brain.jpg: Traumatic acute epidural hematoma Brain CT (Wikimedia Commons, CC BY-SA 3.0)
+- xray_knee.jpg: Normal knee lateral radiograph (Mikael Haggstrom, CC0 Public Domain)
+- sky_night.jpg: 360-degree Panorama of the Southern Sky / Paranal ESO (Wikimedia Commons, CC BY 4.0)
+- sky_day.jpg: Daytime sky with clouds equirectangular photograph (Wikimedia Commons, CC BY-SA 3.0)
